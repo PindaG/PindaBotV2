@@ -94,21 +94,27 @@ async def shouldIBuy(context: ContextTypes.DEFAULT_TYPE):
     coinpair = context.job.data
     actualPrice = float(spot.ticker_price(coinpair['coinpair'])['price'])
     print(coinpair['coinpair'], actualPrice)
-    if (coinpair['type'] == 'LONG' and actualPrice < coinpair['triggerPrice']) or (coinpair['type'] == 'SHORT' and actualPrice > coinpair['triggerPrice']):
+    if (coinpair['type'] == 'LONG' and actualPrice < coinpair['triggerPrice']):
         await context.bot.send_message(chat_id=context.job.chat_id, text=f'{coinpair["coinpair"]}: Actuele prijs ({actualPrice}) zit in de FVG zone ({coinpair["triggerPrice"]})! Kopen, kopen, kopen!')
-        stoploss = float({coinpair["triggerPrice"]}) * 0.99
-        take_profit = float({coinpair["triggerPrice"]}) * 1.01
-        connection.openTrade(coinpair['type'], coinpair["coinpair"], {coinpair["triggerPrice"]}, stoploss, take_profit)
+        stoploss = float(coinpair['triggerPrice']) * 0.99
+        take_profit = float(coinpair['triggerPrice']) * 1.01
+        connection.openTrade(coinpair['type'], coinpair['coinpair'], coinpair['triggerPrice'], stoploss, take_profit)
         check_price_jobs = context.job_queue.get_jobs_by_name(f'checkPrice{coinpair["coinpair"]}{coinpair["type"]}')
-        print(check_price_jobs)
         for job in check_price_jobs:
             job.schedule_removal()
 
-        # context.job_queue.run_repeating(shouldISell, name=f'Sell{coinpair["coinpair"]}{coinpair["type"]}', interval=10, first=1, chat_id=context.job.chat_id, data=coinpair)
+        context.job_queue.run_repeating(shouldISell, name=f'Sell{coinpair["coinpair"]}{coinpair["type"]}', interval=10, first=1, chat_id=context.job.chat_id, data=coinpair)
 
 async def shouldISell(context: ContextTypes.DEFAULT_TYPE):
     coinpair = context.job.data
     actualPrice = float(spot.ticker_price(coinpair['coinpair'])['price'])
     print(coinpair['coinpair'], actualPrice)
-    # TODO: if statement to check if actualPrice is above or below stoploss/take profit
 
+    take_profit = float(coinpair['triggerPrice']) * 1.01
+    if (coinpair['type'] == 'LONG' and actualPrice > take_profit):
+        await context.bot.send_message(chat_id=context.job.chat_id, text=f'{coinpair["coinpair"]}: Actuele prijs ({actualPrice}) zit 1% boven de inkoopprijs! Verkopen, verkopen, verkopen!')
+        connection.closeTrade(coinpair['type'], coinpair['coinpair'], actualPrice)
+
+        sell_jobs = context.job_queue.get_jobs_by_name(f'Sell{coinpair["coinpair"]}{coinpair["type"]}')
+        for job in sell_jobs:
+            job.schedule_removal()

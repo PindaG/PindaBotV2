@@ -51,13 +51,13 @@ def fairValueGap(coinpair):
                     fairValueGap = ((lowPrices[-i] - highPrices[-h]) / highPrices[-h]) * 100
                     trades.append({"type": 'LONG', "coinpair": coinpair, "timestamp": timestamp[-j], "fairValueGap": fairValueGap, "triggerPrice": lowPrices[-i]})
                     break
-            elif highPrices[-i] < lowPrices[-h] and closePrices[-j] < openPrices[-j] and closePrices[-j] < lowPrices[-h] and (((lowPrices[-h] - highPrices[-i]) / highPrices[-i]) * 100) > 0.3:
-                highPriceAfterFVG = [d['highPrice'] for d in coinPrices if d['timestamp'] > timestamp[-i]]
+            # elif highPrices[-i] < lowPrices[-h] and closePrices[-j] < openPrices[-j] and closePrices[-j] < lowPrices[-h] and (((lowPrices[-h] - highPrices[-i]) / highPrices[-i]) * 100) > 0.3:
+            #     highPriceAfterFVG = [d['highPrice'] for d in coinPrices if d['timestamp'] > timestamp[-i]]
                 
-                if all(highPrices[-i] > price for price in highPriceAfterFVG):
-                    fairValueGap = ((lowPrices[-h] - highPrices[-i]) / highPrices[-i]) * 100
-                    trades.append({"type": 'SHORT', "coinpair": coinpair, "timestamp": timestamp[-j], "fairValueGap": fairValueGap, "triggerPrice": highPrices[-i]})
-                    break
+            #     if all(highPrices[-i] > price for price in highPriceAfterFVG):
+            #         fairValueGap = ((lowPrices[-h] - highPrices[-i]) / highPrices[-i]) * 100
+            #         trades.append({"type": 'SHORT', "coinpair": coinpair, "timestamp": timestamp[-j], "fairValueGap": fairValueGap, "triggerPrice": highPrices[-i]})
+            #         break
 
 async def highsLows(context: ContextTypes.DEFAULT_TYPE):
     coinPrices = mexcData.getCoinPairsPrices('SOLUSDT')
@@ -90,7 +90,6 @@ async def startFVGstrategy(context: ContextTypes.DEFAULT_TYPE):
     print('scan started for FVG')
 
     trades.clear()
-    trades.clear()
 
     coinpairs = mexcData.getCoinPairsOnVolume()
 
@@ -103,7 +102,7 @@ async def startFVGstrategy(context: ContextTypes.DEFAULT_TYPE):
 
     message = otherFunctions.setMessage(trades, 'FVG')
     # messageShort = otherFunctions.setMessage(short, 'FVG')
-    await context.bot.send_message(chat_id=context.job.chat_id, text=f'<b>🔔 Mogelijke trades 🔔</b>\n\n<b>Long trades 📈</b>\n{message}', parse_mode=telegram.constants.ParseMode.HTML, link_preview_options={'is_disabled': True})
+    await context.bot.send_message(chat_id=context.job.chat_id, text=f'<b>🔔 Openstaande fair value gaps 🔔</b>\n\n{message}', parse_mode=telegram.constants.ParseMode.HTML, link_preview_options={'is_disabled': True})
     print('scan for FVG done')
 
 def runThreads(coinpairs, function):

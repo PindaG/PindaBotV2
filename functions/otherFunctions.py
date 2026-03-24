@@ -21,7 +21,7 @@ def roundUpDateTime(dt):
 
 # Zorgt ervoor dat de valide coinpairs gesorteerd in het juiste bericht zijn verwerkt
 def setMessage(coinpairList, strategy):
-    sortedList = sorted(coinpairList, key=lambda x: (x['fairValueGap']), reverse=True)
+    sortedList = sorted(coinpairList, key=lambda x: (x['type'], x['fairValueGap']), reverse=True)
     message = ''
 
     for item in sortedList:
