@@ -51,6 +51,8 @@ def main():
     application.add_handler(MessageHandler(filters.Regex(r'^stop$'), telegramCommands.stop))
     application.add_handler(MessageHandler(filters.Regex(r'^settings$'), telegramCommands.settings))
     application.add_handler(MessageHandler(filters.Regex(r'^highslows$'), telegramCommands.highslows))
+    application.add_handler(MessageHandler(filters.Regex(r'^opentrades$'), telegramCommands.openTrades))
+    application.add_handler(MessageHandler(filters.Regex(r'^closedtrades$'), telegramCommands.closedTrades))
 
     # Conversations handlers toevoegen zodat deze beschikbaar zijn in telegram
     application.add_handler(updateVolume)

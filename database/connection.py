@@ -20,7 +20,6 @@ def openTrade(type, coinpair, entry_price, stoploss, take_profit):
     connection.close()
 
 def closeTrade(type, coinpair, close_price):
-    print('closing trade')
     connection = sqlite3.connect(r'.\database\PindaDatabase.db')
     connection.row_factory = dict_factory
 
@@ -38,3 +37,14 @@ def closeTrade(type, coinpair, close_price):
 
     connection.commit()
     connection.close()
+
+def getTrades(query):
+    connection = sqlite3.connect(r'.\database\PindaDatabase.db')
+    connection.row_factory = dict_factory
+
+    cursor = connection.cursor()
+    cursor.execute(query)
+    trades = cursor.fetchall()
+
+    connection.close()
+    return trades
