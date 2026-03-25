@@ -40,7 +40,7 @@ def fairValueGap(coinpair):
     closePrices = [d['closePrice'] for d in coinPrices]
 
     # Calculate valid FVG
-    if len(openPrices) > 3 or len(highPrices) > 3 or len(lowPrices) > 3 or len(closePrices) > 3:
+    if len(coinPrices) >= 200:
         for i in range(2, 198):
             j = i + 1
             h = i + 2
