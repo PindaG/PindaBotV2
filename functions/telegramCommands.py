@@ -144,9 +144,9 @@ async def shouldISell(context: ContextTypes.DEFAULT_TYPE):
     print(coinpair['coinpair'], actualPrice)
 
     tppl = connection.getTrades(
-        f'SELECT tp1, stoploss FROM open_trades WHERE symbol="{coinpair["symbol"]}"')
+        f'SELECT tp1, stoploss FROM open_trades WHERE symbol="{coinpair["coinpair"]}"')
 
-    if (coinpair['type'] == 'LONG' and actualPrice > tppl['tp1']):
+    if (coinpair['type'] == 'LONG' and actualPrice > tppl[0]['tp1']):
         message = f'{coinpair["coinpair"]}: Actuele prijs ({actualPrice}) zit 1% boven de inkoopprijs! Verkopen met winst!'
         await context.bot.send_message(
             chat_id=context.job.chat_id,
@@ -160,7 +160,7 @@ async def shouldISell(context: ContextTypes.DEFAULT_TYPE):
             f'Sell{coinpair["coinpair"]}{coinpair["type"]}')
         for job in sell_jobs:
             job.schedule_removal()
-    elif (coinpair['type'] == 'LONG' and actualPrice < tppl['stoploss']):
+    elif (coinpair['type'] == 'LONG' and actualPrice < tppl[0]['stoploss']):
 
         message = f'{coinpair["coinpair"]}: Actuele prijs ({actualPrice}) zit 1% onder de inkoopprijs! Verkopen met verlies!'
         await context.bot.send_message(
