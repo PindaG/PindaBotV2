@@ -1,15 +1,17 @@
 import threading
+
 import mexc_sdk
 from config import keys
 
+from database import connection
 import exchange.mexcData as mexcData
 from functions import telegramCommands
 import functions.indicators as indicators
 import telegram
 import functions.otherFunctions as otherFunctions
 
-from threading import Thread
-from telegram.ext import ContextTypes, CallbackContext
+from concurrent.futures import ThreadPoolExecutor
+from telegram.ext import ContextTypes
 
 spot = mexc_sdk.Spot(api_key=keys.API_KEY_MEXC,
                      api_secret=keys.API_SECRET_MEXC)
@@ -95,10 +97,9 @@ async def startFVGstrategy(context: ContextTypes.DEFAULT_TYPE):
 
     runThreads(coinpairs, fairValueGap)
 
-    for coinpair in trades:
-        jobExists = context.job_queue.get_jobs_by_name(f'checkPrice{coinpair["coinpair"]}{coinpair["type"]}')
-        if not jobExists:
-            context.job_queue.run_repeating(telegramCommands.shouldIBuy, name=f'checkPrice{coinpair["coinpair"]}{coinpair["type"]}', interval=10, first=1, chat_id=context.job.chat_id, data=coinpair)
+    jobExists = context.job_queue.get_jobs_by_name('checkAllPrices')
+    if not jobExists:
+        context.job_queue.run_repeating(checkAllPrices, name='checkAllPrices', interval=10, first=1, chat_id=context.job.chat_id)
 
     message = otherFunctions.setMessage(trades, 'FVG')
     # messageShort = otherFunctions.setMessage(short, 'FVG')
@@ -106,17 +107,53 @@ async def startFVGstrategy(context: ContextTypes.DEFAULT_TYPE):
     print('scan for FVG done')
 
 def runThreads(coinpairs, function):
-    chunks = [coinpairs[x:x+10] for x in range(0, len(coinpairs), 10)]
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        executor.map(lambda coinpair: function(coinpair['symbol']), coinpairs)
 
-    for chunk in chunks:
-    # create threads
-        threads = [Thread(target=function, args=(coinpair['symbol'],))
-                for coinpair in chunk]
+async def checkAllPrices(context: ContextTypes.DEFAULT_TYPE):
+    if not trades:
+        return
 
-        # start the threads
-        for thread in threads:
-            thread.start()
+    def checkPrice(coinpair):
+        print(f'{coinpair["coinpair"]} - Running in thread: {threading.current_thread().name}')
+        actualPrice = float(spot.ticker_price(coinpair['coinpair'])['price'])
+        tp_sl = connection.getTrades(f'SELECT tp1, stoploss FROM open_trades WHERE symbol="{coinpair["coinpair"]}"')
+        
+        if not tp_sl:
+            return None
+            
+        if coinpair['type'] == 'LONG':
+            if actualPrice < coinpair['triggerPrice']:
+                return ('buy', coinpair, actualPrice)
+            elif actualPrice > tp_sl[0]['tp1']:
+                return ('sell_profit', coinpair, actualPrice)
+            elif actualPrice < tp_sl[0]['stoploss']:
+                return ('sell_loss', coinpair, actualPrice)
+        
+        return None
 
-        # wait for the threads to complete
-        for thread in threads:
-            thread.join()
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        results = list(executor.map(checkPrice, trades))
+
+    for result in results:
+        if result is None:
+            continue
+
+        action, coinpair, actualPrice = result
+
+        if action == 'buy':
+            await context.bot.send_message(chat_id=context.job.chat_id, text=f'{coinpair["coinpair"]}: Actuele prijs ({actualPrice}) zit in de FVG zone ({coinpair["triggerPrice"]})! Kopen, kopen, kopen!')
+            stoploss = float(coinpair['triggerPrice']) * 0.99
+            take_profit = float(coinpair['triggerPrice']) * 1.01
+            connection.openTrade(coinpair['type'], coinpair['coinpair'], coinpair['triggerPrice'], stoploss, take_profit)
+            trades.remove(coinpair)
+
+        elif action == 'sell_profit':
+            await context.bot.send_message(chat_id=context.job.chat_id, text=f'{coinpair["coinpair"]}: Actuele prijs ({actualPrice}) zit 1% boven de inkoopprijs! Verkopen met winst!')
+            connection.closeTrade(coinpair['type'], coinpair['coinpair'], actualPrice)
+            trades.remove(coinpair)
+
+        elif action == 'sell_loss':
+            await context.bot.send_message(chat_id=context.job.chat_id, text=f'{coinpair["coinpair"]}: Actuele prijs ({actualPrice}) zit 1% onder de inkoopprijs! Verkopen met verlies!')
+            connection.closeTrade(coinpair['type'], coinpair['coinpair'], actualPrice)
+            trades.remove(coinpair)

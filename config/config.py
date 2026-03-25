@@ -1,3 +1,3 @@
 baseCoin = 'USDT'
-baseVolume = 5000000
+baseVolume = 2500000
 interval = 5
