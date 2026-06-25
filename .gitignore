@@ -1,2 +1,8 @@
 test.py
 config/keys.py
+*.pyc
+*.pyo
+.vscode/
+database/exportedTables/
+database/exportedTables/closed_trades.csv
+database/exportedTables/open_trades.csv
