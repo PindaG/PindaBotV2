@@ -9,7 +9,7 @@ import locale
 import telegram
 from telegram import Update
 from telegram.ext import ContextTypes
-from main import SETVOLUME, SETCOIN, SETINTERVAL, SETCOINTREND, END
+from main import SETVOLUME, SETCOIN, SETINTERVAL, SETCOINTREND, SETCOINRR, END
 
 locale.setlocale(locale.LC_ALL, 'nl_NL.UTF-8')
 
@@ -166,6 +166,46 @@ async def setMarketTrend(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
     except Exception as e:
         await context.bot.send_message(chat_id=update.effective_chat.id, text=f"Fout bij ophalen van markttrend voor {coinpair}: {e}")
+
+    return END
+
+
+async def riskReward(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await context.bot.send_message(chat_id=update.effective_chat.id, text="Voor welk muntpaar wil je de risk/reward-ratio zien? (bijvoorbeeld BTC-USDT)")
+    return SETCOINRR
+
+
+async def setRiskReward(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    coinpair = update.message.text.upper()
+    await context.bot.send_message(chat_id=update.effective_chat.id, text=f"Risk/reward berekenen voor {coinpair}...")
+
+    try:
+        rr = okxData.calculateRiskReward(coinpair)
+
+        if rr['riskRewardRatio'] is None:
+            await context.bot.send_message(
+                chat_id=update.effective_chat.id,
+                text=f"Geen bruikbare swing-structuur (support/resistance) gevonden voor {coinpair} in de afgelopen 24u.",
+            )
+            return END
+
+        rr_emoji = '🟢' if rr['riskRewardRatio'] >= 2 else ('🟡' if rr['riskRewardRatio'] >= 1 else '🔴')
+
+        message = (
+            f'<b>⚖️ Risk/Reward: {coinpair}</b>\n\n'
+            f'<b>Instap:</b> {rr["entry"]}\n'
+            f'<b>Stop-loss:</b> {rr["stop"]} (−{rr["riskPct"]}%)\n'
+            f'<b>Target:</b> {rr["target"]} (+{rr["rewardPct"]}%)\n\n'
+            f'<b>R/R-ratio:</b> {rr_emoji} {rr["riskRewardRatio"]} : 1'
+        )
+
+        await context.bot.send_message(
+            chat_id=update.effective_chat.id,
+            text=message,
+            parse_mode=telegram.constants.ParseMode.HTML
+        )
+    except Exception as e:
+        await context.bot.send_message(chat_id=update.effective_chat.id, text=f"Fout bij berekenen van risk/reward voor {coinpair}: {e}")
 
     return END
 

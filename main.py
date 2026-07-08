@@ -11,7 +11,7 @@ logging.basicConfig(
     level=logging.WARNING
 )
 
-SETVOLUME, SETCOIN, SETINTERVAL = range(3)
+SETVOLUME, SETCOIN, SETINTERVAL, SETCOINTREND, SETCOINRR = range(5)
 END = ConversationHandler.END
 
 def main():
@@ -45,6 +45,24 @@ def main():
         fallbacks=[MessageHandler(filters.Regex(r'^annuleren$'), telegramCommands.cancelUpdate)],
     )
 
+    # De conversation handler om de markttrend op te vragen
+    marketTrend = ConversationHandler(
+        entry_points=[MessageHandler(filters.Regex(r'^markettrend$'), telegramCommands.marketTrend)],
+        states={
+            SETCOINTREND: [MessageHandler(filters.TEXT & filters.Regex(r'^(?!annuleren$)'), telegramCommands.setMarketTrend)],
+        },
+        fallbacks=[MessageHandler(filters.Regex(r'^annuleren$'), telegramCommands.cancelUpdate)],
+    )
+
+    # De conversation handler om de risk/reward-ratio op te vragen
+    riskReward = ConversationHandler(
+        entry_points=[MessageHandler(filters.Regex(r'^riskreward$'), telegramCommands.riskReward)],
+        states={
+            SETCOINRR: [MessageHandler(filters.TEXT & filters.Regex(r'^(?!annuleren$)'), telegramCommands.setRiskReward)],
+        },
+        fallbacks=[MessageHandler(filters.Regex(r'^annuleren$'), telegramCommands.cancelUpdate)],
+    )
+
     # Specifieke teksten beschikbaar maken om acties uit te voeren
     application.add_handler(MessageHandler(filters.Regex(r'^startWGHM$'), telegramCommands.startWGHM))
     application.add_handler(MessageHandler(filters.Regex(r'^startFVG$'), telegramCommands.startFVG))
@@ -58,6 +76,8 @@ def main():
     application.add_handler(updateVolume)
     application.add_handler(updateCoin)
     application.add_handler(updateInterval)
+    application.add_handler(marketTrend)
+    application.add_handler(riskReward)
 
     application.run_polling(allowed_updates=Update.ALL_TYPES)
 

@@ -68,6 +68,7 @@ Blocking I/O (OKX API calls) runs in a `ThreadPoolExecutor` (10 workers) via `as
 | `updateCoin` | Multi-step conversation to change `baseCoin` |
 | `updateInterval` | Multi-step conversation to change `interval` |
 | `markettrend` | Show swing-based trend for a given coin pair |
+| `riskreward` | Show best long risk/reward ratio for a coin pair from last 24h swing structure |
 | `opentrades` | Show open trades from DB |
 | `closedtrades` | Show closed trades summary from DB |
 | `annuleren` | Cancel an in-progress conversation |

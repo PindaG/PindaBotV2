@@ -157,3 +157,84 @@ def getMarketTrend(coinpair):
         'pricePosition': price_position,  # % van low naar high waar prijs nu staat
         'quoteVolume24h': float(ticker['volCcy24h']),
     }
+
+
+# Berekent de beste risk/reward-ratio voor een long-instap op basis van de
+# swing highs/lows van de afgelopen 24 uur. De stop wordt gelegd onder de
+# dichtstbijzijnde support (swing low onder de prijs); vervolgens wordt elke
+# resistance (swing low boven de prijs) als target getoetst en de hoogste
+# haalbare reward/risk teruggegeven.
+def calculateRiskReward(coinpair):
+    tickerResp = requests.get(f'{BASE_URL}/api/v5/market/ticker', params={'instId': coinpair})
+    ticker = tickerResp.json()['data'][0]
+    tickerResp.close()
+
+    # 5m kaarsen van de afgelopen 24 uur (288 kaarsen)
+    candleResp = requests.get(f'{BASE_URL}/api/v5/market/candles', params={
+        'instId': coinpair,
+        'bar': '5m',
+        'limit': 288,
+    })
+    rawCandles = list(reversed(candleResp.json().get('data', [])))
+    candleResp.close()
+
+    highs = [float(k[2]) for k in rawCandles]
+    lows = [float(k[3]) for k in rawCandles]
+
+    swing_window = 5
+
+    swing_highs = [
+        highs[i]
+        for i in range(swing_window, len(highs) - swing_window)
+        if all(highs[i] > highs[i - j] for j in range(1, swing_window + 1))
+        and all(highs[i] > highs[i + j] for j in range(1, swing_window + 1))
+    ]
+    swing_lows = [
+        lows[i]
+        for i in range(swing_window, len(lows) - swing_window)
+        if all(lows[i] < lows[i - j] for j in range(1, swing_window + 1))
+        and all(lows[i] < lows[i + j] for j in range(1, swing_window + 1))
+    ]
+
+    entry = float(ticker['last'])
+
+    # Support = dichtstbijzijnde swing low onder de instap -> stop-loss.
+    supports = [p for p in swing_lows if p < entry]
+    # Resistance = swing highs boven de instap -> mogelijke targets.
+    resistances = sorted(p for p in swing_highs if p > entry)
+
+    # Geen bruikbare structuur: geen geldige R/R te bepalen.
+    if not supports or not resistances:
+        return {
+            'coinpair': coinpair,
+            'entry': entry,
+            'stop': None,
+            'target': None,
+            'riskRewardRatio': None,
+            'riskPct': None,
+            'rewardPct': None,
+            'supports': supports,
+            'resistances': resistances,
+        }
+
+    stop = max(supports)  # dichtstbijzijnde support onder de prijs
+    risk = entry - stop
+
+    # Toets elke resistance als target en kies de hoogste reward/risk.
+    best = max(
+        ((target, (target - entry) / risk) for target in resistances),
+        key=lambda t: t[1],
+    )
+    target, ratio = best
+
+    return {
+        'coinpair': coinpair,
+        'entry': entry,
+        'stop': stop,
+        'target': target,
+        'riskRewardRatio': round(ratio, 2),
+        'riskPct': round((risk / entry) * 100, 2),
+        'rewardPct': round(((target - entry) / entry) * 100, 2),
+        'supports': supports,
+        'resistances': resistances,
+    }
