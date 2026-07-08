@@ -1,20 +1,15 @@
 from database import connection
 import functions.signals as signals
-from config import config, keys
+from config import config
 import functions.otherFunctions as otherFunctions
+import exchange.okxData as okxData
 
 import datetime
 import locale
 import telegram
 from telegram import Update
 from telegram.ext import ContextTypes
-from main import SETVOLUME, SETCOIN, SETINTERVAL, END
-
-import mexc_sdk
-
-# Initialiseert de HTTP connectie
-spot = mexc_sdk.Spot(api_key=keys.API_KEY_MEXC,
-                     api_secret=keys.API_SECRET_MEXC)
+from main import SETVOLUME, SETCOIN, SETINTERVAL, SETCOINTREND, END
 
 locale.setlocale(locale.LC_ALL, 'nl_NL.UTF-8')
 
@@ -106,8 +101,6 @@ async def setCoin(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return END
 
 # Samen met setInterval() zorgt deze voor het updaten van het interval waarmee gescant wordt
-
-
 async def updateInterval(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await context.bot.send_message(chat_id=update.effective_chat.id, text=f"Het huidige interval is ingesteld op {config.interval:n}.\nStel nu het nieuwe interval in door een getal te typen.")
     return SETINTERVAL
@@ -119,62 +112,62 @@ async def setInterval(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return END
 
 
-# async def shouldIBuy(context: ContextTypes.DEFAULT_TYPE):
-#     coinpair = context.job.data
-#     actualPrice = float(spot.ticker_price(coinpair['coinpair'])['price'])
-#     print(coinpair['coinpair'], actualPrice)
-#     if (coinpair['type'] == 'LONG' and actualPrice < coinpair['triggerPrice']):
-#         await context.bot.send_message(chat_id=context.job.chat_id, text=f'{coinpair["coinpair"]}: Actuele prijs ({actualPrice}) zit in de FVG zone ({coinpair["triggerPrice"]})! Kopen, kopen, kopen!')
-#         stoploss = float(coinpair['triggerPrice']) * 0.99
-#         take_profit = float(coinpair['triggerPrice']) * 1.01
-#         connection.openTrade(coinpair['type'], coinpair['coinpair'],
-#                              coinpair['triggerPrice'], stoploss, take_profit)
-#         check_price_jobs = context.job_queue.get_jobs_by_name(
-#             f'checkPrice{coinpair["coinpair"]}{coinpair["type"]}')
-#         for job in check_price_jobs:
-#             job.schedule_removal()
-
-#         context.job_queue.run_repeating(
-#             shouldISell, name=f'Sell{coinpair["coinpair"]}{coinpair["type"]}', interval=10, first=1, chat_id=context.job.chat_id, data=coinpair)
+async def marketTrend(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await context.bot.send_message(chat_id=update.effective_chat.id, text="Voor welk muntpaar wil je de markttrend zien? (bijvoorbeeld BTC-USDT)")
+    return SETCOINTREND
 
 
-# async def shouldISell(context: ContextTypes.DEFAULT_TYPE):
-#     coinpair = context.job.data
-#     actualPrice = float(spot.ticker_price(coinpair['coinpair'])['price'])
-#     print(coinpair['coinpair'], actualPrice)
+async def setMarketTrend(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    coinpair = update.message.text.upper()
+    await context.bot.send_message(chat_id=update.effective_chat.id, text=f"Markttrend ophalen voor {coinpair}...")
 
-#     tppl = connection.getTrades(
-#         f'SELECT tp1, stoploss FROM open_trades WHERE symbol="{coinpair["coinpair"]}"')
+    try:
+        trend = okxData.getMarketTrend(coinpair)
 
-#     if (coinpair['type'] == 'LONG' and actualPrice > tppl[0]['tp1']):
-#         message = f'{coinpair["coinpair"]}: Actuele prijs ({actualPrice}) zit 1% boven de inkoopprijs! Verkopen met winst!'
-#         await context.bot.send_message(
-#             chat_id=context.job.chat_id,
-#             text=message
-#         )
+        trend_labels = {
+            'STRONG_UPTREND': '🟢 Sterke opwaartse trend',
+            'WEAK_UPTREND': '🟡 Zwakke opwaartse trend',
+            'SIDEWAYS': '⬜ Zijwaartse markt',
+            'WEAK_DOWNTREND': '🟠 Zwakke neerwaartse trend',
+            'STRONG_DOWNTREND': '🔴 Sterke neerwaartse trend',
+        }
 
-#         connection.closeTrade(
-#             coinpair['type'], coinpair['coinpair'], actualPrice)
+        highs_str = ', '.join(str(h) for h in trend['swingHighs']) if trend['swingHighs'] else 'geen'
+        lows_str = ', '.join(str(l) for l in trend['swingLows']) if trend['swingLows'] else 'geen'
+        hh = '✅' if trend['higherHighs'] else ('❌' if trend['higherHighs'] is False else '➖')
+        hl = '✅' if trend['higherLows'] else ('❌' if trend['higherLows'] is False else '➖')
+        lh = '✅' if trend['lowerHighs'] else ('❌' if trend['lowerHighs'] is False else '➖')
+        ll = '✅' if trend['lowerLows'] else ('❌' if trend['lowerLows'] is False else '➖')
 
-#         sell_jobs = context.job_queue.get_jobs_by_name(
-#             f'Sell{coinpair["coinpair"]}{coinpair["type"]}')
-#         for job in sell_jobs:
-#             job.schedule_removal()
-#     elif (coinpair['type'] == 'LONG' and actualPrice < tppl[0]['stoploss']):
+        pct_emoji = '📈' if trend['priceChangePct24h'] >= 0 else '📉'
 
-#         message = f'{coinpair["coinpair"]}: Actuele prijs ({actualPrice}) zit 1% onder de inkoopprijs! Verkopen met verlies!'
-#         await context.bot.send_message(
-#             chat_id=context.job.chat_id,
-#             text=message
-#         )
+        message = (
+            f'<b>📊 Markttrend: {coinpair}</b>\n\n'
+            f'<b>Trend:</b> {trend_labels.get(trend["trend"], trend["trend"])}\n\n'
+            f'<b>Swing structuur:</b>\n'
+            f'  Higher Highs: {hh}\n'
+            f'  Higher Lows: {hl}\n'
+            f'  Lower Highs: {lh}\n'
+            f'  Lower Lows: {ll}\n\n'
+            f'<b>Swing Highs (24u):</b> {highs_str}\n'
+            f'<b>Swing Lows (24u):</b> {lows_str}\n\n'
+            f'<b>24u prijsverandering:</b> {pct_emoji} {trend["priceChangePct24h"]:.2f}%\n'
+            f'<b>Laatste prijs:</b> {trend["lastPrice"]}\n'
+            f'<b>24u High:</b> {trend["high24h"]}\n'
+            f'<b>24u Low:</b> {trend["low24h"]}\n'
+            f'<b>Positie in range:</b> {trend["pricePosition"]}%\n'
+            f'<b>Volume (24u):</b> {trend["quoteVolume24h"]:,.0f} USDT'
+        )
 
-#         connection.closeTrade(
-#             coinpair['type'], coinpair['coinpair'], actualPrice)
+        await context.bot.send_message(
+            chat_id=update.effective_chat.id,
+            text=message,
+            parse_mode=telegram.constants.ParseMode.HTML
+        )
+    except Exception as e:
+        await context.bot.send_message(chat_id=update.effective_chat.id, text=f"Fout bij ophalen van markttrend voor {coinpair}: {e}")
 
-#         sell_jobs = context.job_queue.get_jobs_by_name(
-#             f'Sell{coinpair["coinpair"]}{coinpair["type"]}')
-#         for job in sell_jobs:
-#             job.schedule_removal()
+    return END
 
 
 async def openTrades(update: Update, context: ContextTypes.DEFAULT_TYPE):

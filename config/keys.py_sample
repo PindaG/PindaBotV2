@@ -1,4 +1,7 @@
 TELEGRAM_KEY = [PLACE_TELEGRAM_KEY_HERE]
 
-API_KEY_MEXC = [PLACE_API_KEY_MEXC_HERE]
-API_SECRET_MEXC = [PLACE_API_SECRET_MEXC_HERE]
+# OKX credentials worden alleen gebruikt voor authenticated endpoints.
+# De bot leest nu enkel publieke marktdata, dus deze mogen leeg blijven.
+API_KEY_OKX = [PLACE_API_KEY_OKX_HERE]
+API_SECRET_OKX = [PLACE_API_SECRET_OKX_HERE]
+PASSPHRASE_OKX = [PLACE_PASSPHRASE_OKX_HERE]

@@ -25,10 +25,12 @@ def setMessage(coinpairList, strategy):
     message = ''
 
     for item in sortedList:
+        # OKX instId (bijv. BTC-USDT) direct bruikbaar in de spot-trade URL
+        tradeUrl = f'https://www.okx.com/trade-spot/{item["coinpair"].lower()}'
         if strategy == 'WGHM':
-            message += f'<a href="https://futures.mexc.com/nl-NL/exchange/{item["coinpair"][:-4:]}_{item["coinpair"][-4::]}">{item["coinpair"]}</a> | <b>Stoch:</b> {item["slowk"]:.2f}% / {item["slowd"]:.2f}% | <b>RSI:</b> {item["rsi"]:.2f}%\n'
+            message += f'<a href="{tradeUrl}">{item["coinpair"]}</a> | <b>Stoch:</b> {item["slowk"]:.2f}% / {item["slowd"]:.2f}% | <b>RSI:</b> {item["rsi"]:.2f}%\n'
         elif strategy == 'FVG':
-            message += f'<a href="https://futures.mexc.com/nl-NL/exchange/{item["coinpair"][:-4:]}_{item["coinpair"][-4::]}">{item["coinpair"]}</a> | Type: {item["type"]} | Timestamp: {datetime.datetime.fromtimestamp(item["timestamp"] / 1e3)} |\n FVG candle: {item["fairValueGap"]:.2f}% | TriggerPrice: {item["triggerPrice"]} |\n Wachtend op koopmoment!\n\n'
+            message += f'<a href="{tradeUrl}">{item["coinpair"]}</a> | Type: {item["type"]} | Timestamp: {datetime.datetime.fromtimestamp(item["timestamp"] / 1e3)} |\n FVG candle: {item["fairValueGap"]:.2f}% | TriggerPrice: {item["triggerPrice"]} |\n Wachtend op koopmoment!\n\n'
             
     if message == '':
         message = 'Er zijn geen muntparen gevonden\n'

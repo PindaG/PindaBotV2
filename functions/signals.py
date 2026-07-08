@@ -4,15 +4,11 @@ from concurrent.futures import ThreadPoolExecutor
 from telegram.ext import ContextTypes
 import telegram
 
-import mexc_sdk
-from config import keys
 from database import connection
-import exchange.mexcData as mexcData
+import exchange.okxData as okxData
 from functions import telegramCommands
 import functions.indicators as indicators
 import functions.otherFunctions as otherFunctions
-
-spot = mexc_sdk.Spot(api_key=keys.API_KEY_MEXC, api_secret=keys.API_SECRET_MEXC)
 
 # Shared executor and lock
 _executor = ThreadPoolExecutor(max_workers=10)
@@ -23,7 +19,7 @@ open_trades = []     # Entered trades waiting for TP/SL
 
 
 def stochAndRSI(coinpair):
-    coinPrices = mexcData.getCoinPairsPrices(coinpair)
+    coinPrices = okxData.getCoinPairsPrices(coinpair)
     stochastic = indicators.calculateStochastic(coinPrices[1], coinPrices[2], coinPrices[3])
     rsi = indicators.calculateRSI(coinPrices[3])
 
@@ -35,7 +31,7 @@ def stochAndRSI(coinpair):
             pending_trades.append({"coinpair": coinpair, "slowk": stochastic[0][-2], "slowd": stochastic[1][-2], "rsi": rsi[-2]})
 
 def fairValueGap(coinpair):
-    coinPrices = mexcData.getCoinPairsPrices(coinpair)
+    coinPrices = okxData.getCoinPairsPrices(coinpair)
 
     timestamp = [d['timestamp'] for d in coinPrices]
     highPrices = [d['highPrice'] for d in coinPrices]
@@ -58,7 +54,7 @@ def fairValueGap(coinpair):
 
 
 async def highsLows(context: ContextTypes.DEFAULT_TYPE):
-    coinPrices = mexcData.getCoinPairsPrices('SOLUSDT')
+    coinPrices = okxData.getCoinPairsPrices('LAB-USDT')
     prices = indicators.calculateHighsLows(coinPrices)
     await context.bot.send_message(chat_id=context.job.chat_id, text=f'Highs:\n{prices[0]}\n\nLows:\n{prices[1]}')
 
@@ -69,7 +65,7 @@ async def startWGHMstrategy(context: ContextTypes.DEFAULT_TYPE):
         pending_trades.clear()
 
     coinpairs = await asyncio.get_event_loop().run_in_executor(
-        _executor, mexcData.getCoinPairsOnVolume
+        _executor, okxData.getCoinPairsOnVolume
     )
 
     loop = asyncio.get_event_loop()
@@ -91,7 +87,7 @@ async def startFVGstrategy(context: ContextTypes.DEFAULT_TYPE):
         pending_trades.clear()  # Only clear pending, not open trades!
 
     coinpairs = await asyncio.get_event_loop().run_in_executor(
-        _executor, mexcData.getCoinPairsOnVolume
+        _executor, okxData.getCoinPairsOnVolume
     )
 
     loop = asyncio.get_event_loop()
@@ -110,7 +106,7 @@ async def startFVGstrategy(context: ContextTypes.DEFAULT_TYPE):
 
 def checkPrice(coinpair):
     print(f'{coinpair["coinpair"]} - Running in thread: {threading.current_thread().name}')
-    actualPrice = float(spot.ticker_price(coinpair['coinpair'])['price'])
+    actualPrice = okxData.getPrice(coinpair['coinpair'])
 
     if coinpair['type'] == 'LONG':
         if actualPrice <= float(coinpair['triggerPrice']):
@@ -121,7 +117,7 @@ def checkPrice(coinpair):
 
 def checkOpenTrade(trade):
     print(f'{trade["coinpair"]} - Checking open trade in thread: {threading.current_thread().name}')
-    actualPrice = float(spot.ticker_price(trade['coinpair'])['price'])
+    actualPrice = okxData.getPrice(trade['coinpair'])
 
     if trade['type'] == 'LONG':
         if actualPrice >= float(trade['take_profit']):
